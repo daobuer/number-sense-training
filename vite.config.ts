@@ -1,8 +1,11 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  build: {
+    target: 'es2019',
+  },
   server: {
-    port: 5000,
+    port: Number(process.env.DEPLOY_RUN_PORT),
     host: '0.0.0.0',
     allowedHosts: true,
     hmr: {

@@ -124,14 +124,14 @@ fi
 
 echo "Clearing port ${DEPLOY_RUN_PORT} before start."
 kill_port_if_listening
-echo "Starting express + Vite dev server on port ${DEPLOY_RUN_PORT}..."
+echo "Starting Vite static dev server on port ${DEPLOY_RUN_PORT}..."
 
 mkdir -p "${LOG_DIR}"
 : > "${LOG_FILE}"
 
 export PORT="${DEPLOY_RUN_PORT}"
 server_pid="$(spawn_detached "${COZE_WORKSPACE_PATH}" "${LOG_FILE}" \
-  "$(command -v node)" "${SCRIPT_DIR}/local-workspace.cjs" watch "$(command -v pnpm)" tsx watch server/server.ts)"
+  "$(command -v pnpm)" vite --host 0.0.0.0 --port "${DEPLOY_RUN_PORT}")"
 echo "${server_pid}" > "${PID_FILE}"
 
 sleep 1
