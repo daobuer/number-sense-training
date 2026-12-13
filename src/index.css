@@ -1,3 +1,9 @@
+/*
+ * 全局设计变量与基础元素：
+ * :root 定义纸张、墨色、珊瑚红、蓝色、金色、绿色等设计令牌，供全部组件复用；
+ * body 使用纸色与细点纹理模拟练习册，button 统一字体并保留清晰的键盘焦点；
+ * [hidden] 强制隐藏胜利弹窗，避免组件默认 display 覆盖 hidden 属性。
+ */
 :root {
   --paper: #f7f2e7;
   --paper-light: #fffdf7;
@@ -55,6 +61,19 @@ button:disabled {
   display: none !important;
 }
 
+/*
+ * 页面外壳与顶部品牌栏：
+ * .app-shell（应用外壳）作用于页面最外层容器，保证内容至少铺满一屏；
+ * .topbar（顶部栏）作用于品牌与工具按钮所在行，限制内容宽度并水平分布；
+ * .brand（品牌区）作用于游戏名称和英文副标题，排列品牌标识与文字；
+ * .brand-mark（品牌图形）作用于金色星形标志，设置尺寸、间距和轻微倾斜；
+ * .topbar-actions（顶部操作组）作用于难度与音效按钮容器，使工具项纵向对齐；
+ * .level-pill（难度胶囊）作用于“20以内加法”标签，提供圆角纸面底色；
+ * .level-dot（难度状态点）作用于胶囊内绿点，用圆点和光晕表示练习类别；
+ * .sound-button（音效按钮）作用于音效开关，提供边框、悬停位移与按钮反馈；
+ * .sound-on-icon（开启图标）作用于扬声器开启 SVG，开启音效时显示；
+ * .sound-off-icon（关闭图标）作用于扬声器关闭 SVG，仅在 aria-pressed=false 时显示。
+ */
 .app-shell {
   min-height: 100vh;
 }
@@ -162,6 +181,15 @@ button:disabled {
   display: block;
 }
 
+/*
+ * 主内容、标题与任务便签：
+ * .main-content（主内容区）作用于页头以下的全部游戏内容，控制最大宽度与页边距；
+ * .intro（介绍区）作用于主标题和任务卡所在行，使两者底部对齐；
+ * .intro-copy（介绍文案）作用于标题与说明文字容器，限制阅读宽度；
+ * .eyebrow（眉题）作用于“二十以内加法练习”行，形成小号分类标题与深色标签；
+ * .mission-note（任务便签）作用于右侧本局任务卡，以浅黄纸面和倾斜表现手作便签；
+ * .mission-note-icon（任务图标）作用于便签内星形符号，强化任务奖励的视觉提示。
+ */
 .main-content {
   max-width: 1280px;
   margin: 0 auto;
@@ -256,6 +284,14 @@ button:disabled {
   font-size: 12px;
 }
 
+/*
+ * 游戏纸面与区域标题：
+ * .game-board（游戏底板）作用于运算区和射击区的共同父容器，以双列网格与阴影形成纸面；
+ * .operation-panel（运算面板）作用于左侧加法操作区，提供暖白底色和右分隔线；
+ * .panel-heading（面板标题）作用于两个区域的标题行，排列步骤编号和标题文案；
+ * .step-number（步骤编号）作用于“01/02”方块，以深色底、错位阴影和倾斜突出步骤；
+ * .step-number-green（绿色步骤编号）作用于右侧“02”方块，将默认墨色替换为绿色。
+ */
 .game-board {
   display: grid;
   grid-template-columns: 292px minmax(0, 1fr);
@@ -313,6 +349,14 @@ button:disabled {
   line-height: 1.35;
 }
 
+/*
+ * 十格数塔的结构样式：
+ * .column-labels（数列标题）作用于“被加数/加数”标题行，与下方数塔共用三列网格；
+ * .number-towers（双列数塔）作用于两列十格和中央加号的父容器，保证列宽与间距一致；
+ * .plus-label（加号标题）作用于列标题之间的小加号，使用珊瑚红建立运算提示；
+ * .number-column（单列十格）作用于每一列格子容器，以十行网格和固定行距排列；
+ * .large-plus（中央加号）作用于数塔之间的大加号，使符号在两列之间垂直居中。
+ */
 .column-labels,
 .number-towers {
   display: grid;
@@ -354,6 +398,18 @@ button:disabled {
   font-weight: 700;
 }
 
+/*
+ * 十格格子及交互状态：
+ * .number-cell（数字格）作用于两列的每一个格子，设置统一尺寸、边框、底色和内阴影；
+ * .cell-value（格内数值）作用于格子中的 1—10 数字，未填充时降低不透明度；
+ * .cell-corner（格角圆点）作用于格子右上角装饰点，增强积木格的细节；
+ * .addend-cell（加数按钮格）作用于右列可点击格子，提供悬停放大、按下沉和触控反馈；
+ * .is-filled（已填充状态）由 TypeScript 添加到达到当前数值的格子，显示白字和深色底边；
+ * .cell-blue（蓝色格分组）标记各列底部 1—5 格，与 .is-filled 同时存在时填为蓝色；
+ * .cell-red（红色格分组）标记各列顶部 6—10 格，与 .is-filled 同时存在时填为珊瑚红；
+ * .is-selected（当前点击格）标记玩家最后点击的加数位置，以金色外框指示所选数值；
+ * .base-cell（被加数格）是左列格子的行为标记，视觉样式由 .number-cell 和填充状态共同提供。
+ */
 .number-cell {
   position: relative;
   display: flex;
@@ -436,6 +492,18 @@ button:disabled {
   opacity: 1;
 }
 
+/*
+ * 数塔辅助工具与算式卡片：
+ * .tower-footer（数塔页脚）作用于图例和归零按钮所在行，限制宽度并两端对齐；
+ * .color-legend（颜色图例）作用于蓝红分段说明，横向排列色块与文字；
+ * .legend-blue（蓝色图例块）作用于 1—5 格说明前的小色块，与蓝色填充格对应；
+ * .legend-red（红色图例块）作用于 6—10 格说明前的小色块，与红色填充格对应；
+ * .clear-button（归零按钮）作用于“加数归零”文字按钮，以虚线下划线和悬停变色提示操作；
+ * .equation-card（算式卡片）作用于底部加法算式容器，使用深蓝底突出当前计算；
+ * .equation-number（算式数字）作用于被加数、加数及结果位置，提供固定尺寸的数字牌；
+ * .equation-symbol（算式符号）作用于加号和等号，使用浅色与数字牌形成对比；
+ * .equation-result（结果数字牌）作用于结果位置的数字牌，以金色强调待求结果。
+ */
 .tower-footer {
   display: flex;
   align-items: center;
@@ -523,6 +591,14 @@ button:disabled {
   background: var(--gold);
 }
 
+/*
+ * 发射按钮与操作提示：
+ * .fire-button（发射按钮）作用于主操作按钮，通过珊瑚色、深色底边和按压位移模拟玩具按键；
+ * .fire-button-icon（发射图标）作用于按钮内的炮弹出膛图标，设置与文字的间距；
+ * .button-arrow（按钮箭头）作用于按钮最右侧箭头，将箭头推向按钮末端；
+ * .operation-hint（操作提示）作用于按钮下方的小字说明，以低强调文字解释点击规则；
+ * .is-flying（飞行中状态）由逻辑层添加到发射按钮，用于语义化标记，实际禁用外观由 :disabled 提供。
+ */
 .fire-button {
   display: flex;
   align-items: center;
@@ -587,6 +663,14 @@ button:disabled {
   font-size: 13px;
 }
 
+/*
+ * 右侧射击区、状态条与试射计数：
+ * .range-panel（射击面板）作用于右侧完整游戏区，允许网格收缩并设置内边距；
+ * .range-heading（射击区标题行）作用于步骤标题和计数器容器，使两项分布两端；
+ * .shot-counter（试射计数器）作用于右上角次数区域，以左边线和右对齐区分标题；
+ * .game-status（游戏状态条）作用于实时提示容器，根据 data-tone 切换待机、飞行、错误和成功配色；
+ * .status-icon（状态图标）作用于提示文字前的小符号，飞行时通过缩放与旋转形成等待反馈。
+ */
 .range-panel {
   min-width: 0;
   padding: 23px 25px 19px;
@@ -665,6 +749,14 @@ button:disabled {
   color: #795d14;
 }
 
+/*
+ * SVG 场景与场景图例：
+ * .scene-wrap（场景容器）作用于 SVG 外层，提供圆角裁切、边框和浅绿色背景；
+ * .game-scene（游戏 SVG）作用于大炮、直升机和标尺所在的 SVG，保持宽度自适应与比例缩放；
+ * .scene-key（场景图例）作用于 SVG 右上角说明层，以半透明纸面显示弹道和落点含义；
+ * .key-line（弹道图例线）作用于图例中的绿色虚线，示意历史飞行轨迹；
+ * .key-star（落点图例星）作用于图例中的金色星号，示意炮弹落点标记。
+ */
 .scene-wrap {
   position: relative;
   overflow: hidden;
@@ -719,6 +811,14 @@ button:disabled {
   line-height: 1;
 }
 
+/*
+ * 射击区页脚与全页页脚：
+ * .range-footer（射击区页脚）作用于场景下方的提示和范围徽章，水平排列辅助信息；
+ * .target-tip（目标提示）作用于“观察直升机”说明区，排列图标和双行文字；
+ * .target-tip-icon（目标提示图标）作用于说明前的直升机符号，以绿色圆形底突出观察入口；
+ * .range-badge（范围徽章）作用于“0—20”标签，清楚标示标尺数值范围；
+ * .page-footer（页面页脚）作用于游戏板下方的轨迹保留与学习提示，降低视觉强调。
+ */
 .range-footer {
   display: flex;
   align-items: center;
@@ -781,6 +881,19 @@ button:disabled {
   color: #527361;
 }
 
+/*
+ * SVG 水平标尺：
+ * .ruler-cell（标尺格）作用于动态生成的 20 个矩形格，绘制统一深色边界；
+ * .ruler-group-1（第一色组）作用于 1—5 格，填充珊瑚红；
+ * .ruler-group-2（第二色组）作用于 6—10 格，填充芥末黄；
+ * .ruler-group-3（第三色组）作用于 11—15 格，填充湖蓝色；
+ * .ruler-group-4（第四色组）作用于 16—20 格，填充薄荷绿；
+ * .ruler-number（格内数字）作用于 1—20 数字标签，居中显示并阻止指针事件；
+ * .ruler-zero（零刻度数字）作用于标尺起点的 0，以略小字号区分零点；
+ * .zero-tick（零刻度线）作用于标尺左端竖线，辅助理解和数为 0 时的落点；
+ * .ruler-divider（五格分隔线）作用于每第五格后的粗线，帮助玩家快速按五计数；
+ * .ruler-caption（标尺说明）作用于标尺下方文字，解释颜色分组和计数方向。
+ */
 .ruler-cell {
   stroke: var(--ink);
   stroke-width: 2;
@@ -841,6 +954,18 @@ button:disabled {
   text-anchor: middle;
 }
 
+/*
+ * SVG 弹道、炮弹与落点标记：
+ * .trajectory-path（飞行弹道）作用于每次发射新增的二次贝塞尔路径，以彩色圆角虚线保留轨迹；
+ * .is-history（历史弹道）标记非最新路径，降低线宽和透明度但不删除记录；
+ * .projectile（飞行炮弹）作用于沿路径移动的炮弹组，添加柔和下落阴影；
+ * .impact-marker（落点标记）作用于每次落地后保留的星形组，管理星形、中心和数字的整体定位；
+ * .impact-star（落点星形）作用于爆炸星多边形，通过弹出动画形成永久落点标记；
+ * .impact-center（落点中心圆）作用于星形内部的浅色圆，为结果数字提供清晰底色；
+ * .impact-number（落点结果数）作用于星形中心的计算值，标明该次试射的和；
+ * .is-hit（命中状态）添加到命中的落点组，将星形与中心切换为金色庆祝配色；
+ * .shockwave（落地冲击波）作用于临时圆环，由脚本扩大半径并淡出，动画结束后移除。
+ */
 .trajectory-path {
   fill: none;
   stroke-width: 3.5;
@@ -898,6 +1023,13 @@ button:disabled {
   pointer-events: none;
 }
 
+/*
+ * 大炮与直升机的 CSS 动效：
+ * .cannon-recoil（炮管后坐组）作用于炮管、炮轮等需要共同位移的 SVG 组，定义初始位置；
+ * .cannon（大炮根组）是后坐状态的挂载目标，与 .is-recoiling 组合触发内部炮组动画；
+ * .is-recoiling（后坐状态）由发射逻辑短暂添加，使大炮向左下方回缩后复位；
+ * .heli-rotor（直升机旋翼）作用于机身顶部螺旋桨，以横向缩放交替模拟旋转闪动。
+ */
 .cannon-recoil {
   transform: translate(0, 0);
 }
@@ -911,6 +1043,19 @@ button:disabled {
   animation: rotor-flicker 180ms linear infinite alternate;
 }
 
+/*
+ * 不可取消的胜利弹窗：
+ * .win-modal（胜利弹窗层）作用于整个对话框容器，固定覆盖视口并居中弹窗卡片；
+ * .modal-backdrop（模态遮罩）作用于弹窗背景，使用深蓝半透明色隔离后方游戏；
+ * .modal-open（弹窗开启状态）添加到 body，禁止弹窗显示时背景页面滚动；
+ * .win-card（胜利卡片）作用于弹窗主体，提供纸面、厚边框、阴影和进入动画；
+ * .win-emblem（胜利徽章）作用于奖章 SVG，设置尺寸并添加轻微上下浮动；
+ * .win-kicker（胜利眉题）作用于“加法小能手”文字，以绿色小标题区分奖励层级；
+ * .win-equation（正确算式）作用于弹窗中的完整算式，以金色底和大数字强化学习结果；
+ * .win-shots（试射统计）作用于总试射次数提示，显示本局练习投入；
+ * .restart-button（重开按钮）作用于“再来一局”按钮，提供唯一重开入口和明显按压反馈；
+ * .win-note（弹窗备注）作用于重开说明小字，解释重新生成题目的行为。
+ */
 .win-modal {
   position: fixed;
   z-index: 100;
@@ -1029,6 +1174,14 @@ button:disabled {
   font-size: 9px;
 }
 
+/*
+ * 弹窗装饰纸花：
+ * .confetti（纸花基础形）作用于全部装饰纸片，提供绝对定位和基础圆角；
+ * .confetti-one（蓝色长纸花）作用于左上装饰，向下倾斜；
+ * .confetti-two（珊瑚圆纸花）作用于左侧装饰，改为圆形；
+ * .confetti-three（绿色长纸花）作用于右上装饰，向右倾斜；
+ * .confetti-four（金色短纸花）作用于右侧装饰，形成不同长度与角度的节奏。
+ */
 .confetti {
   position: absolute;
   width: 9px;
@@ -1068,6 +1221,13 @@ button:disabled {
   transform: rotate(-19deg);
 }
 
+/*
+ * CSS 关键帧动画说明：
+ * impact-pop 控制落点星形从小放大并回弹；cannon-recoil 控制炮管短促后坐；
+ * rotor-flicker 模拟旋翼转动；status-pulse 表示炮弹正在飞行；
+ * modal-arrive 让胜利卡片上移放大进入；emblem-float 让奖章轻轻漂浮。
+ * 所有动画均只使用 transform 与 opacity，避免布局抖动并照顾旧版浏览器性能。
+ */
 @keyframes impact-pop {
   0% { transform: scale(0.2) rotate(-20deg); opacity: 0; }
   70% { transform: scale(1.18) rotate(5deg); opacity: 1; }
@@ -1099,6 +1259,7 @@ button:disabled {
   to { transform: translateY(-6px) rotate(3deg); }
 }
 
+/* 中等桌面：缩小标题、任务便签和左右面板间距，保持双列布局不溢出。 */
 @media (max-width: 1050px) {
   .intro h1 {
     font-size: 36px;
@@ -1123,6 +1284,7 @@ button:disabled {
   }
 }
 
+/* 平板与窄屏：将运算区和射击区改为上下排列，同时放大十格高度以保证触控。 */
 @media (max-width: 820px) {
   .topbar {
     padding-right: 22px;
@@ -1183,6 +1345,7 @@ button:disabled {
   }
 }
 
+/* 手机：收紧页面留白、隐藏次要说明并缩小标题，保留核心操作和完整 SVG 标尺。 */
 @media (max-width: 520px) {
   .topbar {
     padding: 16px 14px 9px;
@@ -1307,6 +1470,7 @@ button:disabled {
   }
 }
 
+/* 减少动态效果偏好：关闭装饰性循环动画和过渡，仅保留缩短后的必要结果反馈。 */
 @media (prefers-reduced-motion: reduce) {
   .heli-rotor,
   .game-status[data-tone="flying"] .status-icon,

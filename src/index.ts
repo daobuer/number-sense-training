@@ -1,5 +1,5 @@
-import './index.css';
-import { initApp } from './main';
-
-// Initialize the application
-initApp();
+/*
+ * 浏览器入口只负责加载页面挂载模块。
+ * main.ts 会生成静态结构并实例化游戏，避免入口文件同时承担多项职责。
+ */
+import './main';

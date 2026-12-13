@@ -1,5 +1,5 @@
 {
-  "name": "projects",
+  "name": "number-sense-training",
   "version": "1.0.0",
   "description": "二十以内个位加法数感游戏，使用 Vite 8 与 Vanilla TypeScript 构建",
   "scripts": {
