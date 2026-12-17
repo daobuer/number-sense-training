@@ -111,7 +111,7 @@ function mountApp(): void {
               <span class="fire-button-icon" aria-hidden="true"><svg viewBox="0 0 26 26" width="23" height="23"><path d="m4 19 10-10 4 4-10 10H4v-4Z" fill="currentColor"/><path d="m15 7 4-4 4 4-4 4" fill="#F4B942"/><path d="M3 12h5M5 7l4 3M2 17l4 1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
               <span id="fire-label">发射！</span><span class="button-arrow" aria-hidden="true">→</span>
             </button>
-            <p class="operation-hint"><span aria-hidden="true">↖</span> 第几格，就代表加几；不点则表示加 0</p>
+            <p class="operation-hint"><span aria-hidden="true">↖</span> 点格加数，再点已选格归零；不点则表示加 0</p>
           </aside>
 
           <!-- 右侧射击区：状态、可复用 SVG 场景和操作提示。 -->
@@ -144,15 +144,18 @@ function mountApp(): void {
 
                 <g id="helicopter"></g>
 
-                <!-- 大炮使用固定炮口坐标，与脚本中的 MUZZLE 常量保持一致。 -->
+                <!-- 炮耳位于场景 (54,384)，炮管长 74；初始角与炮口坐标需和游戏脚本常量同步。 -->
                 <g id="cannon" class="cannon" transform="translate(48 360)">
-                  <g class="cannon-recoil">
-                    <path d="m0 17 18-65q3-10 13-7l13 4q9 3 5 13L20 26Z" fill="#3B82C4" stroke="#173B57" stroke-width="5" stroke-linejoin="round"/>
-                    <path d="m15-51 30 10" stroke="#173B57" stroke-width="8" stroke-linecap="round"/>
-                    <circle cx="6" cy="24" r="23" fill="#F4B942" stroke="#173B57" stroke-width="5"/>
-                    <circle cx="6" cy="24" r="7" fill="#FFFDF7" stroke="#173B57" stroke-width="4"/>
-                    <path d="M6 2v44M-15 24h42M-9 9l30 30M-9 39l30-30" stroke="#173B57" stroke-width="3" opacity=".65"/>
+                  <g id="cannon-aim" transform="rotate(-64 6 24)">
+                    <g class="cannon-recoil">
+                      <path d="M18 11h50q12 0 12 13t-12 13H18Q6 37 6 24T18 11Z" fill="#3B82C4" stroke="#173B57" stroke-width="5" stroke-linejoin="round"/>
+                      <path d="M72 10v28" fill="none" stroke="#173B57" stroke-width="8" stroke-linecap="round"/>
+                      <path d="M25 17h37" fill="none" stroke="#9CC8E8" stroke-width="4" stroke-linecap="round"/>
+                    </g>
                   </g>
+                  <circle cx="6" cy="24" r="23" fill="#F4B942" stroke="#173B57" stroke-width="5"/>
+                  <circle cx="6" cy="24" r="7" fill="#FFFDF7" stroke="#173B57" stroke-width="4"/>
+                  <path d="M6 2v44M-15 24h42M-9 9l30 30M-9 39l30-30" stroke="#173B57" stroke-width="3" opacity=".65"/>
                   <path d="M-20 56h64" stroke="#173B57" stroke-width="5" stroke-linecap="round"/>
                 </g>
 

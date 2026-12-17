@@ -1025,9 +1025,9 @@ button:disabled {
 
 /*
  * 大炮与直升机的 CSS 动效：
- * .cannon-recoil（炮管后坐组）作用于炮管、炮轮等需要共同位移的 SVG 组，定义初始位置；
- * .cannon（大炮根组）是后坐状态的挂载目标，与 .is-recoiling 组合触发内部炮组动画；
- * .is-recoiling（后坐状态）由发射逻辑短暂添加，使大炮向左下方回缩后复位；
+ * .cannon-recoil（炮管后坐组）仅作用于炮管图形，使后坐方向与炮管局部轴线一致；
+ * .cannon（大炮根组）是后坐状态的挂载目标，与 .is-recoiling 组合触发内部炮管动画；
+ * .is-recoiling（后坐状态）由发射逻辑短暂添加，使炮管沿自身轴线短促回缩后复位；
  * .heli-rotor（直升机旋翼）作用于机身顶部螺旋桨，以横向缩放交替模拟旋转闪动。
  */
 .cannon-recoil {
@@ -1236,7 +1236,7 @@ button:disabled {
 
 @keyframes cannon-recoil {
   0%, 100% { transform: translate(0, 0); }
-  35% { transform: translate(-8px, 8px); }
+  35% { transform: translate(-8px, 0); }
 }
 
 @keyframes rotor-flicker {

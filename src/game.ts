@@ -11,8 +11,14 @@ const RULER_Y = 400;
 const CELL_WIDTH = 40;
 /** 直升机根组纵坐标；机身与脚架模板均相对于此位置绘制。 */
 const HELICOPTER_Y = 342;
-/** 大炮炮口的场景坐标，与 main.ts 中大炮 SVG 图形保持对齐。 */
-const MUZZLE: Point = { x: 86, y: 318 };
+/** 炮耳在大炮 <g> 局部坐标系中的位置，与 main.ts 中 rotate 的旋转中心一致。 */
+const CANNON_LOCAL_PIVOT: Point = { x: 6, y: 24 };
+/** 炮耳在场景坐标系中的位置；等于大炮根组位移 (48,360) 加局部炮耳 (6,24)。 */
+const CANNON_PIVOT: Point = { x: 54, y: 384 };
+/** 炮耳到炮口的轴线长度，对应 SVG 炮管局部坐标中 x=6 到 x=80 的 74 个单位。 */
+const CANNON_BARREL_LENGTH = 74;
+/** 大炮待发和爆炸后恢复的初始角度，负数表示在 SVG 坐标系中向右上方抬起。 */
+const CANNON_INITIAL_ANGLE = -64;
 /** 历次弹道循环使用的颜色表，让保留的多条学习记录更容易区分。 */
 const TRAJECTORY_COLORS = ['#16877b', '#32749a', '#7868a6', '#d27a42', '#4d946b'];
 
@@ -22,6 +28,18 @@ interface Point {
   x: number;
   /** 垂直坐标，单位与 SVG viewBox 一致。 */
   y: number;
+}
+
+/** 一次发射所需的完整贝塞尔几何数据，瞄准与绘制轨迹共用同一份计算结果。 */
+interface TrajectoryGeometry {
+  /** 随炮管瞄准角变化的实际炮口坐标，也是路径起点。 */
+  muzzle: Point;
+  /** 由加法结果决定的落点坐标。 */
+  end: Point;
+  /** 二次贝塞尔曲线控制点。 */
+  control: Point;
+  /** 路径起点切线角，同时也是炮管需要转到的绝对角度。 */
+  tangentAngle: number;
 }
 
 /** 当前页面内唯一的一局游戏状态，不写入 localStorage 或服务端。 */
@@ -95,6 +113,97 @@ function getPointForValue(value: number): Point {
     x: RULER_X + (value - 0.5) * CELL_WIDTH,
     y: RULER_Y,
   };
+}
+
+/**
+ * 根据炮管绝对角度计算实际炮口坐标。
+ * 旋转中心是固定炮耳，炮口会随瞄准角移动，因此不能继续使用单一固定起点。
+ *
+ * @param angle 与 SVG 横轴的夹角，单位为度。
+ * @returns 旋转后的炮口场景坐标。
+ */
+function getMuzzlePoint(angle: number): Point {
+  /** 三角函数使用弧度，先将角度换算为弧度。 */
+  const radians = (angle * Math.PI) / 180;
+  return {
+    x: CANNON_PIVOT.x + Math.cos(radians) * CANNON_BARREL_LENGTH,
+    y: CANNON_PIVOT.y + Math.sin(radians) * CANNON_BARREL_LENGTH,
+  };
+}
+
+/**
+ * 以给定炮口为起点生成二次贝塞尔弹道，并计算起点切线角。
+ * 控制点位于炮口与终点中点上方；起点切线方向即控制点减炮口的方向。
+ *
+ * @param value 本次加法结果，用于确定落点。
+ * @param muzzle 当前瞄准角对应的炮口坐标。
+ * @returns 路径起点、控制点、终点及炮管目标角度。
+ */
+function createTrajectoryGeometry(value: number, muzzle: Point): TrajectoryGeometry {
+  /** 落点与水平距离共同决定弧线高度，远距离射击使用更高的抛物线。 */
+  const end = getPointForValue(value);
+  const distance = Math.abs(end.x - muzzle.x);
+  const arcHeight = Math.min(265, 125 + distance * 0.19);
+  /** 控制点的纵坐标同时受炮口和落点影响，并限制弧顶不超出场景。 */
+  const controlX = (muzzle.x + end.x) / 2;
+  const controlY = Math.max(48, Math.min(muzzle.y, end.y) - arcHeight);
+  /** 二次曲线在 t=0 处的切线为 P1-P0，atan2 得到炮管应转到的角度。 */
+  const tangentAngle =
+    (Math.atan2(controlY - muzzle.y, controlX - muzzle.x) * 180) / Math.PI;
+
+  return { muzzle, end, control: { x: controlX, y: controlY }, tangentAngle };
+}
+
+/**
+ * 迭代求解炮口位置与切线角的相互影响。
+ * 炮口随角度移动，而切线又取决于炮口位置；通常数次后角度差即可小于 0.05 度。
+ *
+ * @param value 本次加法结果。
+ * @returns 近似收敛的弹道几何数据，供瞄准和实际 SVG 路径共用。
+ */
+function createAimingGeometry(value: number): TrajectoryGeometry {
+  /** 从初始角开始迭代，最多六次，避免极端尺寸下出现无限循环。 */
+  let angle = CANNON_INITIAL_ANGLE;
+  let geometry = createTrajectoryGeometry(value, getMuzzlePoint(angle));
+  let attempts = 0;
+
+  while (attempts < 6) {
+    attempts += 1;
+    geometry = createTrajectoryGeometry(value, getMuzzlePoint(angle));
+
+    if (Math.abs(geometry.tangentAngle - angle) < 0.05) {
+      break;
+    }
+
+    angle = geometry.tangentAngle;
+  }
+
+  return geometry;
+}
+
+/**
+ * 按炮管需要转过的角度计算旋转时长。
+ * 每度约 9ms，最大 720ms；减少动态效果偏好下进一步缩短，但仍与角度差正相关。
+ *
+ * @param angleDelta 起始角与目标角之差，调用方传入绝对值。
+ * @param reducedMotion 是否启用减少动画偏好。
+ * @returns 本次补间应持续的毫秒数，角度不变时为 0。
+ */
+function getCannonRotationDuration(angleDelta: number, reducedMotion: boolean): number {
+  /** 基础时长随角度线性增长，并限制大角度转动不会等待过久。 */
+  const duration = Math.min(720, angleDelta * 9);
+  return reducedMotion ? Math.min(180, duration * 0.4) : duration;
+}
+
+/**
+ * 炮管旋转使用的缓动函数：起步缓慢、中段加速、接近目标时减速。
+ * @param progress 0—1 的归一化时间进度。
+ * @returns 0—1 的缓动进度。
+ */
+function easeInOutCubic(progress: number): number {
+  return progress < 0.5
+    ? 4 * progress * progress * progress
+    : 1 - Math.pow(-2 * progress + 2, 3) / 2;
 }
 
 /**
@@ -199,6 +308,21 @@ export class AdditionGame {
   /** 大炮根组，用于发射瞬间添加后坐动画类。 */
   private readonly cannon = getElement<SVGGElement>('#cannon');
 
+  /** 炮管瞄准组，通过 rotate(angle pivotX pivotY) 围绕炮耳旋转。 */
+  private readonly cannonAim = getElement<SVGGElement>('#cannon-aim');
+
+  /** 炮管当前绝对角度；每次补间都从该值起步，避免连续操作时跳变。 */
+  private cannonAngle = CANNON_INITIAL_ANGLE;
+
+  /** 当前炮管补间的 requestAnimationFrame 编号，新动画开始时用于取消旧循环。 */
+  private cannonAnimationFrame: number | null = null;
+
+  /** 是否正在发射前瞄准；用于发射按钮显示“瞄准中”并维持操作锁。 */
+  private isAiming = false;
+
+  /** 是否正在落地后复位；复位完成前不允许下一次发射，防止动画互相覆盖。 */
+  private isResetting = false;
+
   /** 复用的炮弹节点，每帧沿当前弹道更新 transform。 */
   private readonly projectile = getElement<SVGGElement>('#projectile');
 
@@ -286,24 +410,27 @@ export class AdditionGame {
   }
 
   /**
-   * 设置玩家加数并刷新格子与提示。
-   * 飞行和胜利状态直接忽略输入，避免动画期间状态被改变；选择 0 与点击格子走同一更新流程。
+   * 以切换方式设置玩家加数并刷新格子与提示。
+   * 点击其他数值时直接改为该值；再次点击当前值时归零。传入 0 的归零按钮始终归零。
+   * 飞行、瞄准、复位和胜利状态直接忽略输入，避免动画期间状态被改变。
    *
-   * @param value 要设置的加数，调用方只会传入 0—10。
+   * @param value 点击的格子数值或归零按钮传入的 0。
    */
   private selectAddend(value: number): void {
     if (this.state.firing || this.state.won) {
       return;
     }
 
-    this.state.addend = value;
+    /** 只有点击“当前已选的非零值”才取消选择，其他情况均切换到新数值。 */
+    const nextValue = value > 0 && this.state.addend === value ? 0 : value;
+    this.state.addend = nextValue;
     this.equationResult.textContent = '?';
     this.updateOperation();
 
-    if (value === 0) {
-      this.setStatus('加数已归零。点击右列格子，选择要补上的数。', 'ready');
+    if (nextValue === 0) {
+      this.setStatus('加数已归零。点击右列格子选择数值，再点已选格可取消。', 'ready');
     } else {
-      this.setStatus(`已装填 ${this.state.base} + ${value}，准备好就发射！`, 'ready');
+      this.setStatus(`已装填 ${this.state.base} + ${nextValue}，准备好就发射！`, 'ready');
     }
   }
 
@@ -339,6 +466,13 @@ export class AdditionGame {
       cell.classList.toggle('is-filled', isFilled);
       cell.classList.toggle('is-selected', value === this.state.addend);
       cell.setAttribute('aria-pressed', String(value === this.state.addend));
+      /** 已选格的点击结果是取消选择，读屏标签需与实际切换行为一致。 */
+      cell.setAttribute(
+        'aria-label',
+        value === this.state.addend && value > 0
+          ? `取消加数 ${value}，恢复为 0`
+          : `将加数设为 ${value}`,
+      );
     });
   }
 
@@ -355,7 +489,16 @@ export class AdditionGame {
       cell.disabled = disabled;
     });
     this.fireButton.classList.toggle('is-flying', this.state.firing);
-    this.fireLabel.textContent = this.state.firing ? '飞行中…' : '发射！';
+    /** 按当前阶段显示按钮文案；胜利后即使复位结束也保持“已命中”。 */
+    if (this.state.won) {
+      this.fireLabel.textContent = '已命中';
+    } else if (this.isAiming) {
+      this.fireLabel.textContent = '瞄准中…';
+    } else if (this.isResetting) {
+      this.fireLabel.textContent = '复位中…';
+    } else {
+      this.fireLabel.textContent = this.state.firing ? '飞行中…' : '发射！';
+    }
   }
 
   /**
@@ -475,9 +618,66 @@ export class AdditionGame {
   }
 
   /**
+   * 将炮管角度立即写入 SVG transform，并同步当前角度字段。
+   * @param angle 本次要显示的绝对角度。
+   */
+  private applyCannonAngle(angle: number): void {
+    this.cannonAngle = angle;
+    this.cannonAim.setAttribute(
+      'transform',
+      `rotate(${angle} ${CANNON_LOCAL_PIVOT.x} ${CANNON_LOCAL_PIVOT.y})`,
+    );
+  }
+
+  /**
+   * 按角度差计算时长，并用 requestAnimationFrame 平滑旋转炮管。
+   * 新动画会取消尚未结束的旧动画；每帧使用 easeInOutCubic 计算当前角度。
+   *
+   * @param targetAngle 目标绝对角度。
+   * @param onComplete 到达目标角度后的回调，用于出膛或解除复位锁定。
+   */
+  private rotateCannon(targetAngle: number, onComplete: () => void): void {
+    if (this.cannonAnimationFrame !== null) {
+      window.cancelAnimationFrame(this.cannonAnimationFrame);
+      this.cannonAnimationFrame = null;
+    }
+
+    /** 记录补间起点、有符号角度差和由绝对角度差决定的持续时间。 */
+    const startAngle = this.cannonAngle;
+    const angleDelta = targetAngle - startAngle;
+    const duration = getCannonRotationDuration(Math.abs(angleDelta), this.reducedMotion);
+
+    /* 角度没有变化时无需预约动画，直接进入下一阶段。 */
+    if (duration === 0) {
+      this.applyCannonAngle(targetAngle);
+      onComplete();
+      return;
+    }
+
+    /** 动画开始时间使用高精度时钟，避免帧率变化影响总时长。 */
+    const startTime = performance.now();
+    const step = (time: number): void => {
+      const progress = Math.min((time - startTime) / duration, 1);
+      const easedProgress = easeInOutCubic(progress);
+      this.applyCannonAngle(startAngle + angleDelta * easedProgress);
+
+      if (progress < 1) {
+        this.cannonAnimationFrame = window.requestAnimationFrame(step);
+      } else {
+        /* 最后一帧强制使用精确目标角，消除浮点误差。 */
+        this.applyCannonAngle(targetAngle);
+        this.cannonAnimationFrame = null;
+        onComplete();
+      }
+    };
+
+    this.cannonAnimationFrame = window.requestAnimationFrame(step);
+  }
+
+  /**
    * 执行一次试射。
-   * 先锁定操作并记录算式，再播放出膛/飞行音、追加剧永久弹道并启动飞行动画；
-   * 命中判断在发射时固定，动画完成后交由 handleLanding 处理，避免途中修改加数影响结果。
+   * 先锁定操作并记录算式，再按弹道切线旋转炮管；瞄准完成后播放出膛/飞行音、
+   * 追加永久弹道并启动飞行动画。命中判断在发射时固定，避免途中修改加数影响结果。
    */
   private fire(): void {
     /* 状态锁是防止双击、连按或键盘重复触发重复动画的第一道保护。 */
@@ -488,51 +688,61 @@ export class AdditionGame {
     /** 本次试射的实际和与命中结果，闭包会一直保存到落地回调。 */
     const sum = this.state.base + this.state.addend;
     const hit = sum === this.state.target;
-    /* 同步次数和按钮锁，播报本次完整算式；出膛音与持续飞行音依次开始。 */
+    /** 在瞄准前求出炮口、控制点和切线角，瞄准结束后直接使用同一份几何数据。 */
+    const geometry = createAimingGeometry(sum);
+    /* 同步次数和按钮锁，瞄准期间禁止修改加数或重复发射。 */
     this.state.firing = true;
+    this.isAiming = true;
     this.state.shots += 1;
     this.shotCount.textContent = `第 ${String(this.state.shots).padStart(2, '0')} 次试射`;
     this.equationResult.textContent = '?';
     this.updateControls();
-    this.setStatus(`${this.state.base} + ${this.state.addend} = ${sum}，炮弹飞行中…`, 'flying');
-    this.sound.playLaunch();
-    this.sound.startFlight();
-    /* 先移除再异步添加后坐类，即使连续试射也能重新触发同一个 CSS 动画。 */
-    this.cannon.classList.remove('is-recoiling');
-    window.setTimeout(() => this.cannon.classList.add('is-recoiling'), 0);
-    window.setTimeout(() => this.cannon.classList.remove('is-recoiling'), 280);
+    this.setStatus('炮管正在对准弹道起点，请稍候…', 'flying');
 
-    /** 创建并永久保留本次弹道，随后让复用炮弹沿这条路径飞行。 */
-    const trajectory = this.addTrajectory(sum);
-    this.animateProjectile(trajectory.path, () => {
-      this.handleLanding(sum, hit, trajectory.end);
+    /* 炮管到达切线角后才出膛，避免炮弹先于瞄准动作飞出。 */
+    this.rotateCannon(geometry.tangentAngle, () => {
+      this.isAiming = false;
+      this.sound.playLaunch();
+      this.sound.startFlight();
+      /* 先移除再异步添加后坐类，即使连续试射也能重新触发同一个 CSS 动画。 */
+      this.cannon.classList.remove('is-recoiling');
+      window.setTimeout(() => this.cannon.classList.add('is-recoiling'), 0);
+      window.setTimeout(() => this.cannon.classList.remove('is-recoiling'), 280);
+      this.updateControls();
+      this.setStatus(
+        `${this.state.base} + ${this.state.addend} = ${sum}，炮弹飞行中…`,
+        'flying',
+      );
+
+      /** 创建并永久保留本次弹道，随后让复用炮弹沿这条路径飞行。 */
+      const trajectory = this.addTrajectory(geometry);
+      this.animateProjectile(trajectory.path, () => {
+        this.handleLanding(sum, hit, trajectory.end);
+      });
     });
   }
 
   /**
-   * 根据计算值创建二次贝塞尔弹道。
-   * 旧路径仅添加 is-history 降低强调，不会删除；控制点随水平距离升高，使弧线先上扬再落下。
+   * 根据已求得的几何数据创建二次贝塞尔弹道。
+   * 旧路径仅添加 is-history 降低强调，不会删除；控制点与炮管瞄准计算使用同一坐标。
    *
-   * @param value 本次加法结果，同时决定标尺落点。
+   * @param geometry 本次发射的炮口、控制点和落点。
    * @returns 新路径及其终点，供飞行动画与落地特效共同使用。
    */
-  private addTrajectory(value: number): { path: SVGPathElement; end: Point } {
+  private addTrajectory(geometry: TrajectoryGeometry): { path: SVGPathElement; end: Point } {
     /** 将已有路径标记为历史，视觉上突出最新一次试射。 */
     const previousPaths = this.trajectoryLayer.querySelectorAll('.trajectory-path');
     previousPaths.forEach((path) => path.classList.add('is-history'));
 
-    /** 计算落点、水平距离和弧高；距离越远弧线越高，但最大不超过 265。 */
-    const end = getPointForValue(value);
-    const distance = Math.abs(end.x - MUZZLE.x);
-    const arcHeight = Math.min(265, 125 + distance * 0.19);
-    /** 二次贝塞尔控制点位于起终点中点上方，纵坐标最小限制为 48，避免飞出场景。 */
-    const controlX = (MUZZLE.x + end.x) / 2;
-    const controlY = Math.max(48, Math.min(MUZZLE.y, end.y) - arcHeight);
+    /** 路径起点、二次控制点和终点均来自瞄准阶段，避免视觉切线与实际曲线不一致。 */
+    const muzzle = geometry.muzzle;
+    const control = geometry.control;
+    const end = geometry.end;
     /** 新建的 SVG 路径会追加到历史层，在本局之后所有试射中持续保留。 */
     const path = createSvgElement<SVGPathElement>('path');
     path.setAttribute(
       'd',
-      `M${MUZZLE.x} ${MUZZLE.y} Q${controlX} ${controlY} ${end.x} ${end.y}`,
+      `M${muzzle.x} ${muzzle.y} Q${control.x} ${control.y} ${end.x} ${end.y}`,
     );
     path.setAttribute('class', 'trajectory-path');
     path.setAttribute(
@@ -588,9 +798,10 @@ export class AdditionGame {
   }
 
   /**
-   * 处理炮弹落地后的共同特效和胜负分支。
-   * 所有试射都会留下星形落点并播放纸花/冲击波；命中时锁定游戏并延时 1 秒弹窗，
-   * 未命中时只把加数归零，绝不清空弹道层或落点层。
+   * 处理炮弹落地后的共同特效、胜负分支和炮管复位。
+   * 所有试射都会留下星形落点并播放纸花/冲击波；爆炸反馈出现后，炮管按本次角差计时复位。
+   * 复位结束前继续保持发射锁，避免下一次瞄准覆盖复位动画。未命中时只把加数归零，
+   * 绝不清空弹道层或落点层；命中时延时 1000ms 显示不可取消的弹窗。
    *
    * @param sum 发射时固定的加法结果。
    * @param hit 发射时计算的是否命中。
@@ -598,32 +809,37 @@ export class AdditionGame {
    */
   private handleLanding(sum: number, hit: boolean, end: Point): void {
     /* 落地音效内部会停止持续飞行音；永久标记先于临时粒子创建。 */
-    this.state.firing = false;
     this.sound.playLand(hit);
     this.createImpactMarker(sum, hit, end);
     this.animateParticles(end, false);
     this.animateShockwave(end, hit);
 
-    /* 命中分支：展示正确结果、播放直升机爆炸，并严格延迟 1000ms 打开不可取消弹窗。 */
     if (hit) {
+      /* 命中分支：展示正确结果、播放直升机爆炸，并严格延迟 1000ms 打开弹窗。 */
       this.state.won = true;
       this.equationResult.textContent = String(sum);
       this.setStatus(`命中目标！${this.state.base} + ${this.state.addend} = ${sum}`, 'success');
       this.animateHelicopterHit();
-      this.updateControls();
       window.setTimeout(() => this.showWinModal(), 1000);
-      return;
+    } else {
+      /* 错误分支先保存本次加数用于提示，再清零状态；历史 SVG 节点保持原样。 */
+      const attemptedAddend = this.state.addend;
+      this.state.addend = 0;
+      this.updateOperation();
+      this.setStatus(
+        `${this.state.base} + ${attemptedAddend} = ${sum}，落点不对。加数已清零，再试一次！`,
+        'error',
+      );
     }
 
-    /* 错误分支先保存本次加数用于提示，再清零状态；历史 SVG 节点保持原样。 */
-    const attemptedAddend = this.state.addend;
-    this.state.addend = 0;
-    this.updateOperation();
+    /* 落地爆炸已经出现，现在按当前角与初始角之差计算复位时长。 */
+    this.isResetting = true;
     this.updateControls();
-    this.setStatus(
-      `${this.state.base} + ${attemptedAddend} = ${sum}，落点不对。加数已清零，再试一次！`,
-      'error',
-    );
+    this.rotateCannon(CANNON_INITIAL_ANGLE, () => {
+      this.state.firing = false;
+      this.isResetting = false;
+      this.updateControls();
+    });
   }
 
   /**
